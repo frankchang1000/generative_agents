@@ -291,6 +291,7 @@ class ReverieServer:
         self.personas,
         self.personas_tile[persona_name],
         self.curr_time,
+        self.sec_per_step,
       )
       movements["persona"][persona_name] = {}
       movements["persona"][persona_name]["movement"] = next_tile

@@ -189,15 +189,16 @@ def reset_reflection_counter(persona):
   persona.scratch.importance_ele_n = 0
 
 
-def reflect(persona):
+def reflect(persona, sec_per_step=10):
   """
-  The main reflection module for the persona. We first check if the trigger 
-  conditions are met, and if so, run the reflection and reset any of the 
-  relevant counters. 
+  The main reflection module for the persona. We first check if the trigger
+  conditions are met, and if so, run the reflection and reset any of the
+  relevant counters.
 
-  INPUT: 
+  INPUT:
     persona: Current Persona object
-  Output: 
+    sec_per_step: Number of seconds per simulation step (default 10 for backward compatibility)
+  Output:
     None
   """
   if reflection_trigger(persona): 
@@ -207,9 +208,11 @@ def reflect(persona):
 
 
   # print (persona.scratch.name, "al;sdhfjlsad", persona.scratch.chatting_end_time)
-  if persona.scratch.chatting_end_time: 
-    # print("DEBUG", persona.scratch.curr_time + datetime.timedelta(0,10))
-    if persona.scratch.curr_time + datetime.timedelta(0,10) == persona.scratch.chatting_end_time: 
+  if persona.scratch.chatting_end_time:
+    # print("DEBUG", persona.scratch.curr_time + datetime.timedelta(seconds=sec_per_step))
+    # Check if conversation will end in the next step
+    next_step_time = persona.scratch.curr_time + datetime.timedelta(seconds=sec_per_step)
+    if next_step_time >= persona.scratch.chatting_end_time > persona.scratch.curr_time: 
       # print ("KABOOOOOMMMMMMM")
       all_utt = ""
       if persona.scratch.chat: 

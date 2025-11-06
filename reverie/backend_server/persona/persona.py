@@ -165,19 +165,19 @@ class Persona:
     return execute(self, maze, personas, plan)
 
 
-  def reflect(self):
+  def reflect(self, sec_per_step=10):
     """
-    Reviews the persona's memory and create new thoughts based on it. 
+    Reviews the persona's memory and create new thoughts based on it.
 
-    INPUT: 
-      None
-    OUTPUT: 
+    INPUT:
+      sec_per_step: Number of seconds per simulation step
+    OUTPUT:
       None
     """
-    reflect(self)
+    reflect(self, sec_per_step)
 
 
-  def move(self, maze, personas, curr_tile, curr_time):
+  def move(self, maze, personas, curr_tile, curr_time, sec_per_step=10):
     """
     This is the main cognitive function where our main sequence is called. 
 
@@ -219,7 +219,7 @@ class Persona:
     retrieved = self.retrieve(perceived)
     plan = self.plan(maze, personas, new_day, retrieved)
     if not self.scratch.is_noncognitive(): #noncognitive agents can't reflect at all
-      self.reflect()
+      self.reflect(sec_per_step)
 
     # <execution> is a triple set that contains the following components: 
     # <next_tile> is a x,y coordinate. e.g., (58, 9)

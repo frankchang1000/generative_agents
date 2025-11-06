@@ -47,7 +47,7 @@ def parse_args() -> Tuple[str, str, int, str, str, str, str, bool]:
     parser.add_argument(
         '--steps',
         type=str,
-        default="8640", # 24 hours
+        default="2880", # 24 hours
         help='Step to end after'
     )
     parser.add_argument(
