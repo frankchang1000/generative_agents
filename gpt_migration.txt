@@ -1,0 +1,383 @@
+from openai import OpenAI
+client = OpenAI()
+
+result = client.responses.create(
+    model="gpt-5",
+    input="Write a haiku about code.",
+    reasoning={ "effort": "low" },
+    text={ "verbosity": "low" },
+)
+
+print(result.output_text)
+
+The reasoning.effort parameter controls how many reasoning tokens the model generates before producing a response. Earlier reasoning models like o3 supported only low, medium, and high: low favored speed and fewer tokens, while high favored more thorough reasoning.
+
+The new minimal setting produces very few reasoning tokens for cases where you need the fastest possible time-to-first-token. We often see better performance when the model can produce a few tokens when needed versus none. The default is medium.
+
+The minimal setting performs especially well in coding and instruction following scenarios, adhering closely to given directions. However, it may require prompting to act more proactively. To improve the model's reasoning quality, even at minimal effort, encourage it to “think” or outline its steps before answering.
+
+
+
+gpt-5-nano
+
+Important: The following parameters are not supported when using GPT-5 models (e.g. gpt-5, gpt-5-mini, gpt-5-nano):
+
+temperature
+top_p
+logprobs
+Requests that include these fields will raise an error.
+
+Instead, use the following GPT-5-specific controls:
+
+Reasoning depth: reasoning: { effort: "minimal" | "low" | "medium" | "high" }
+Output verbosity: text: { verbosity: "low" | "medium" | "high" }
+Output length: max_output_tokens
+
+The biggest difference, and main reason to migrate from Chat Completions to the Responses API for GPT-5, is support for passing chain of thought (CoT) between turns. See a full comparison of the APIs.
+
+Passing CoT exists only in the Responses API, and we've seen improved intelligence, fewer generated reasoning tokens, higher cache hit rates, and lower latency as a result of doing so. Most other parameters remain at parity, though the formatting is different. Here's how new parameters are handled differently between Chat Completions and the Responses API:
+
+Chat Completions API:
+from openai import OpenAI
+client = OpenAI()
+
+completion = client.chat.completions.create(
+  model="gpt-5",
+  messages=[
+      {
+          "role": "user",
+          "content": "Write a one-sentence bedtime story about a unicorn."
+      }
+  ]
+)
+
+print(completion.choices[0].message.content)
+
+Output:
+
+{
+  "id": "chatcmpl-C9EDpkjH60VPPIB86j2zIhiR8kWiC",
+  "object": "chat.completion",
+  "created": 1756315657,
+  "model": "gpt-5-2025-08-07",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Under a blanket of starlight, a sleepy unicorn tiptoed through moonlit meadows, gathering dreams like dew to tuck beneath its silver mane until morning.",
+        "refusal": null,
+        "annotations": []
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  ...
+}
+
+
+
+Responses API:
+
+from openai import OpenAI
+client = OpenAI()
+
+response = client.responses.create(
+  model="gpt-5",
+  input="Write a one-sentence bedtime story about a unicorn."
+)
+
+print(response.output_text)
+
+Output:
+
+{
+  "id": "resp_68af4030592c81938ec0a5fbab4a3e9f05438e46b5f69a3b",
+  "object": "response",
+  "created_at": 1756315696,
+  "model": "gpt-5-2025-08-07",
+  "output": [
+    {
+      "id": "rs_68af4030baa48193b0b43b4c2a176a1a05438e46b5f69a3b",
+      "type": "reasoning",
+      "content": [],
+      "summary": []
+    },
+    {
+      "id": "msg_68af40337e58819392e935fb404414d005438e46b5f69a3b",
+      "type": "message",
+      "status": "completed",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "logprobs": [],
+          "text": "Under a quilt of moonlight, a drowsy unicorn wandered through quiet meadows, brushing blossoms with her glowing horn so they sighed soft lullabies that carried every dreamer gently to sleep."
+        }
+      ],
+      "role": "assistant"
+    }
+  ],
+  ...
+}
+
+Additional differences:
+Responses are stored by default. Chat completions are stored by default for new accounts. To disable storage in either API, set store: false.
+Reasoning models have a richer experience in the Responses API with improved tool usage.
+Structured Outputs API shape is different. Instead of response_format, use text.format in Responses. Learn more in the Structured Outputs guide.
+The function-calling API shape is different, both for the function config on the request, and function calls sent back in the response. See the full difference in the function calling guide.
+The Responses SDK has an output_text helper, which the Chat Completions SDK does not have.
+In Chat Completions, conversation state must be managed manually. The Responses API has compatibility with the Conversations API for persistent conversations, or the ability to pass a previous_response_id to easily chain Responses together.
+
+Migration guide
+1. Update Generation Endpoints
+Start by updating your generation endpoints from post /v1/chat/completions to post /v1/responses.
+
+If you are not using functions or multimodal inputs, then you're done! Simple message inputs are compatible from one API to the other:
+context = [
+  { "role": "system", "content": "You are a helpful assistant." },
+  { "role": "user", "content": "Hello!" }
+]
+
+completion = client.chat.completions.create(
+  model="gpt-5",
+  messages=messages
+)
+
+response = client.responses.create(
+  model="gpt-5",
+  input=context
+)
+
+With chat completions, you need to create an array of messages that specific different roles and content for each role.
+from openai import OpenAI
+client = OpenAI()
+
+completion = client.chat.completions.create(
+    model="gpt-5",
+    messages=[
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "Hello!"}
+    ]
+)
+print(completion.choices[0].message.content)
+
+With Responses, you can separate instructions and input at the top-level. The API shape is similar to Chat Completions but has cleaner semantics.
+from openai import OpenAI
+client = OpenAI()
+
+response = client.responses.create(
+    model="gpt-5",
+    instructions="You are a helpful assistant.",
+    input="Hello!"
+)
+print(response.output_text)
+
+2. Update item defintions
+
+With Chat Completions, you need to create an array of messages that specify different roles and content for each role.
+from openai import OpenAI
+client = OpenAI()
+
+completion = client.chat.completions.create(
+    model="gpt-5",
+    messages=[
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "Hello!"}
+    ]
+)
+print(completion.choices[0].message.content)
+
+With Responses, you can separate instructions and input at the top-level. The API shape is similar to Chat Completions but has cleaner semantics.
+from openai import OpenAI
+client = OpenAI()
+
+response = client.responses.create(
+    model="gpt-5",
+    instructions="You are a helpful assistant.",
+    input="Hello!"
+)
+print(response.output_text)
+
+3. Update multi-turn conversations
+If you have multi-turn conversations in your application, update your context logic.
+In Chat Completions, you have to store and manage context yourself.
+messages = [
+    {"role": "system", "content": "You are a helpful assistant."},
+    {"role": "user", "content": "What is the capital of France?"}
+]
+res1 = client.chat.completions.create(model="gpt-5", messages=messages)
+
+messages += [res1.choices[0].message]
+messages += [{"role": "user", "content": "And its population?"}]
+
+res2 = client.chat.completions.create(model="gpt-5", messages=messages)
+
+With responses, the pattern is similar, you can pass outputs from one response to the input of another.
+context = [
+    { "role": "role", "content": "What is the capital of France?" }
+]
+res1 = client.responses.create(
+    model="gpt-5",
+    input=context,
+)
+
+// Append the first response’s output to context
+context += res1.output
+
+// Add the next user message
+context += [
+    { "role": "role", "content": "And it's population?" }
+]
+
+res2 = client.responses.create(
+    model="gpt-5",
+    input=context,
+)
+As a simplification, we've also built a way to simply reference inputs and outputs from a previous response by passing its id. You can use `previous_response_id` to form chains of responses that build upon one other or create forks in a history.
+res1 = client.responses.create(
+    model="gpt-5",
+    input="What is the capital of France?",
+    store=True
+)
+
+res2 = client.responses.create(
+    model="gpt-5",
+    input="And its population?",
+    previous_response_id=res1.id,
+    store=True
+)
+
+There are two minor, but notable, differences in how functions are defined between Chat Completions and Responses.
+
+In Chat Completions, functions are defined using externally tagged polymorphism, whereas in Responses, they are internally-tagged.
+In Chat Completions, functions are non-strict by default, whereas in the Responses API, functions are strict by default.
+The Responses API function example on the right is functionally equivalent to the Chat Completions example on the left.
+
+Completions
+{
+  "type": "function",
+  "function": {
+    "name": "get_weather",
+    "description": "Determine weather in my location",
+    "strict": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "location": {
+          "type": "string",
+        },
+      },
+      "additionalProperties": false,
+      "required": [
+        "location",
+        "unit"
+      ]
+    }
+  }
+}
+
+responses
+
+{
+  "type": "function",
+  "name": "get_weather",
+  "description": "Determine weather in my location",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "location": {
+        "type": "string",
+      },
+    },
+    "additionalProperties": false,
+    "required": [
+      "location",
+      "unit"
+    ]
+  }
+}
+
+6. Update Structured Outputs Defintion
+n the Responses API, defining structured outputs have moved from response_format to text.format:
+
+from openai import OpenAI
+client = OpenAI()
+
+response = client.chat.completions.create(
+  model="gpt-5",
+  messages=[
+    {
+      "role": "user",
+      "content": "Jane, 54 years old",
+    }
+  ],
+  response_format={
+    "type": "json_schema",
+    "json_schema": {
+      "name": "person",
+      "strict": True,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "age": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 130
+          }
+        },
+        "required": [
+          "name",
+          "age"
+        ],
+        "additionalProperties": False
+      }
+    }
+  },
+  verbosity="medium",
+  reasoning_effort="medium"
+)
+
+responses
+
+response = client.responses.create(
+  model="gpt-5",
+  input="Jane, 54 years old", 
+  text={
+    "format": {
+      "type": "json_schema",
+      "name": "person",
+      "strict": True,
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "age": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 130
+          }
+        },
+        "required": [
+          "name",
+          "age"
+        ],
+        "additionalProperties": False
+      }
+    }
+  }
+)
+
+The Responses API is a superset of the Chat Completions API. The Chat Completions API will also continue to be supported. As such, you can incrementally adopt the Responses API if desired. You can migrate user flows who would benefit from improved reasoning models to the Responses API while keeping other flows on the Chat Completions API until you're ready for a full migration.
+
+
+
+
+
